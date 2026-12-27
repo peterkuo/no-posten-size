@@ -1,6 +1,6 @@
 {
-  "name": "no-posten-size",
-  "short_name": "no-posten-size",
+  "name": "Posten NO Size & Rate",
+  "short_name": "Posten NO",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

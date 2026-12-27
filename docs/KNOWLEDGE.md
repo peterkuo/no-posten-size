@@ -1,42 +1,23 @@
-# no-posten-size 專案知識庫
+# Posten NO Size & Rate (`no-posten-size`) 專案知識庫
 
-> 最後壓縮日期：待初次整理
-> 本檔為 `no-posten-size` 專案專屬知識（純標準 Markdown、隨專案 Git 保存，換任何 AI 皆可無痛接手；壓縮後建議 ≤ 150 行，不抄錄全域共通規範）。完整規則見 `../webapp-kit/docs/KNOWLEDGE.md`。
+## 一、🎯 願景、憲法與真人原話（神聖不可動）
 
-## ⚠️ 待裁決衝突／待確認是否過時
+- **最高原則（真人原話，2026-12-27）**：「真人比評審團更貴。減少真人的介入」——出廠前須在 AI 內部完成「硬防線全綠 ⇄ 獨立唯讀評審團 2.1 雙端截圖閉環（≥ 90 分且零 P0/P1）」。
+- **定位**：`(A)` 類挪威地區限定離線工具（`data-region="NO"`），解決挪威 Posten Bring 國內寄件最常見痛點——信件厚度／尺寸門檻判斷，以及何時改用追蹤包裹 *Norgespakke™ liten* 反而比無追蹤 *Ekstra stort pluss* 更省錢。
+- **語系與隱私憲法**：Beta 期僅提供 `[nb, en]` 雙語，不支援語系回退 `en`；零外部 CDN、零上傳、設定僅存本機 `localStorage`。
 
-（目前無）
+## 二、💡 給人看的技術真相與決策依據
 
-## 🎯 第一層：願景、憲法與真人原話（神聖不可動區）
+- **2026 年 2 月 1 日 Posten Brev 重大改制**：Posten 將 2 kg 以下國內信件（Brev）由「重量級距」全面改為「實體規格／厚度分級」（Lite 0.5 cm 28 kr、Stort 2 cm 46 kr、Ekstra stort 7 cm 69 kr、Ekstra stort pluss 99 kr）。為兼顧使用者查舊帳或對照舊郵票，將 **2026 規格制設為預設**，並把 **2025 舊制（20g–2 kg × 2cm/7cm）收折於「通道、附加項與費率期間」`<details>` 內**。
+- **「Norgespakke liten 反而比信件便宜」陷阱**：`30×22×10 cm`、重量 `≤ 2 kg` 若寄 *Ekstra stort pluss* 無追蹤要 99 kr（且須臨櫃），改寄 *Norgespakke™ liten*（≤ 35×25×12 cm、≤ 5 kg）線上只要 76 kr 且含追蹤與最高 2,500 kr 理賠。`calc.js` 主動計算並於 Hero 區提示此差價（`litenBeatsBrevPluss`）。
+- **尺寸自動排序**：使用者輸入長寬高順序常不固定，`normalizeInput` 一律將三維由大到小排序（`L ≥ W ≥ T`），確保盒體旋轉可放入時不被誤判超尺碼。
 
-> 僅在使用者明確拍板後才可增修或廢止；壓縮時不得自動刪除或改寫。任何 AI 接手前必先完整閱讀此區。
+## 三、⭐ 核心決策與踩坑解法
 
-### 專案願景與「為什麼要做」
-- （用一句話寫明本專案的核心價值與存在理由）
+- **整數 øre 運算**：所有費率與附加費（`+9 kr` 自家信箱取件、`+205 kr` 捲筒/超尺碼處理費、`+111 kr` 貨到付款）一律以整數 øre（`100 øre = 1 NOK`）計算，消除浮點尾差。
+- **R161 `@media screen` 限縮 `[hidden]` 與列印防護**：僅將 `[hidden] { display: none !important; }` 放 `@media screen` 會讓 `.review-banner { display: flex }` 在 `@media print` 覆寫瀏覽器原生 `[hidden]`；必須在 `@media print` 明列 `.review-banner[hidden], #heroTrackedAlt[hidden], #heroTip[hidden], #printMetaLine:empty { display: none !important }`。
+- **手機表格雙欄列轉置**：`390px` 寬度下四欄表格易折成 4–5 行並壓扁 `.fit-cell svg`；在 `@media (max-width: 600px)` 隱藏 `thead` 改以 CSS Grid 兩欄卡片列呈現並設 `.fit-cell svg { flex: 0 0 auto }`，使 `shRatio` 壓至 `1.43`。
 
-### 🏛️ 不可動憲法原則
-- （待本專案確立不可妥協的核心原則後補入）
+## 四、📥 近期收件區
 
-### 🗣️ 真人關鍵原話摘錄（原汁原味保留，公開專案不含個資）
-- （範例：`YYYY-MM-DD`：「使用者針對產品定位、品味或底線的原話」）
-
-## 💡 第二層：給人看的技術真相與決策依據（消滅 AI 黑盒）
-
-> 專門用白話記錄「AI 知道、但真人未必清楚」的平台限制、隱藏假設、技術取捨代價與未來升級選項，供使用者隨時據以下決定。
-
-- （範例：`YYYY-MM-DD`｜平台限制／取捨主題｜白話說明影響與代價｜未來可選方案）
-
-## ⭐ 第三層：核心決策與踩坑解法（按重要度排序）
-
-### 關鍵決策（為何這樣做）
-- （範例：`YYYY-MM-DD`｜主題｜結論與理由｜捨棄方案）
-
-### 踩坑與解法（防重踩）
-- （範例：`YYYY-MM-DD`｜現象｜根因與解法｜選填單向提煉標籤 `[promote:family]` 或 `[promote:global]`）
-
-### 🚫 故意不做／已否決方案（Anti-Patterns）
-- （範例：`YYYY-MM-DD`｜刻意不做／已否決的做法｜一句原因，防止後續 AI 重複提議或重踩）
-
-## 📥 第四層：近期討論收件區（待壓縮）
-
-> 日常討論拍板、解坑、換題、收尾或點名記錄時自動追加於此；滿 10 則、超過 180 行、滿 30 天或里程碑完成時壓縮上移並清空。跨案有價值者加 `[promote:family]` 或 `[promote:global]` 供 `knowledge-check.mjs` 自動彙總。
+- `v001 · Beta`（2026-12-27）：完成初版建置與評審團 2.1（94/100）複驗放行；待 GH 發布員建立遠端倉、啟用 Pages 與投遞公開清單。摘 Beta 轉正式版時須補齊 18 語 UI 並執行 `PERSONA-QA`。

@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="no-posten-size — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Posten Bring Norway domestic Brev size/weight tiers and Norgespakke Liten (<=5 kg) / Stor (10/25/35 kg) dimensions &amp; rates calculator. 100% local &amp; offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="no-posten-size">
-  <meta property="og:description" content="no-posten-size — a simple offline counter for phones, tablets and desktops.">
-  <title>no-posten-size</title>
+  <meta property="og:title" content="Posten NO Size &amp; Rate">
+  <meta property="og:description" content="Check Posten Bring Norway domestic Brev &amp; Norgespakke dimensions, thickness slots, and 2025–2026 rates offline.">
+  <title>Posten NO Size &amp; Rate</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -24,29 +25,191 @@
   <!-- /web:head -->
 </head>
 <body>
-  <main>
-    <header>
-      <strong dir="ltr">no-posten-size</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+  <main data-region="NO">
+    <header class="app-header">
+      <div class="brand">
+        <div class="title-line">
+          <strong data-text="appTitle">Posten NO Size &amp; Rate</strong>
+          <span class="region-pill" dir="ltr">NO</span>
+        </div>
+        <small class="meta-ver" dir="ltr"><span id="version"></span> · Beta by TaiOne</small>
+      </div>
+      <button id="help" type="button" aria-label="Help &amp; Settings" aria-haspopup="dialog">?</button>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
+
+    <div id="reviewDueBanner" class="review-banner" role="status" hidden>
+      <svg class="banner-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <p data-text="reviewDueWarn">Tariff review date (2027-01-01) has passed. Calculations remain open, but please verify current rates at posten.no/priser.</p>
+    </div>
+
+    <div class="workspace">
+      <section id="heroCard" class="card hero-card" aria-live="polite">
+        <div class="hero-top">
+          <span id="heroKicker" class="kicker" data-text="heroKickerBest">Cheapest eligible Posten option</span>
+          <span id="heroTariffPill" class="tariff-pill" dir="ltr">2026– · posten.no</span>
+        </div>
+        <div class="hero-main">
+          <h1 id="heroService" class="hero-service">Lite brev (B5)</h1>
+          <output id="heroPrice" class="hero-price tabular" dir="ltr">28 kr</output>
+        </div>
+        <div id="heroBadges" class="hero-badges"></div>
+        <p id="heroTrackedAlt" class="hero-alt" hidden></p>
+        <p id="heroTip" class="hero-tip" hidden></p>
+      </section>
+
+      <nav class="tabs" role="tablist" aria-label="Views">
+        <button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="panelInputs" data-text="tabCalc">Size &amp; Weight</button>
+        <button id="tabRates" type="button" role="tab" aria-selected="false" aria-controls="panelRates" data-text="tabRates">All Rates</button>
+      </nav>
+
+      <section id="panelInputs" class="panel-col" aria-labelledby="tabCalc">
+        <div class="card presets-card">
+          <div class="presets-head">
+            <span class="sec-label" data-text="presetsLabel">Quick Presets</span>
+            <span id="sortedDims" class="sorted-dims tabular" dir="ltr">32 × 23 × 0.4 cm</span>
+          </div>
+          <div class="preset-row" role="group" aria-label="Quick Presets">
+            <button id="presetA4" type="button" class="preset-btn is-active" data-preset="a4" data-text="presetA4">A4 Envelope</button>
+            <button id="presetBook" type="button" class="preset-btn" data-preset="book" data-text="presetBook">Book Parcel</button>
+            <button id="presetFinn" type="button" class="preset-btn" data-preset="finn" data-text="presetFinn">Finn.no Box</button>
+            <button id="presetBox" type="button" class="preset-btn" data-preset="box" data-text="presetBox">Moving Box</button>
+          </div>
+        </div>
+
+        <div class="card inputs-card">
+          <h2 class="sec-title" data-text="inputsTitle">Item Dimensions &amp; Weight</h2>
+          <div class="dims-grid">
+            <label class="field">
+              <span data-text="lengthLabel">Length (cm)</span>
+              <input id="dimL" type="number" size="1" inputmode="decimal" min="0.1" max="300" step="0.1" value="32" dir="ltr">
+            </label>
+            <label class="field">
+              <span data-text="widthLabel">Width (cm)</span>
+              <input id="dimB" type="number" size="1" inputmode="decimal" min="0.1" max="300" step="0.1" value="23" dir="ltr">
+            </label>
+            <label class="field">
+              <span data-text="heightLabel">Thickness (cm)</span>
+              <input id="dimH" type="number" size="1" inputmode="decimal" min="0.1" max="300" step="0.1" value="0.4" dir="ltr">
+            </label>
+          </div>
+
+          <div class="weight-row">
+            <label class="field weight-field">
+              <span data-text="weightLabel">Weight</span>
+              <input id="weightInput" type="number" size="1" inputmode="decimal" min="1" max="100000" step="10" value="80" dir="ltr">
+            </label>
+            <div class="seg-group unit-group" role="group" aria-label="Weight unit">
+              <button id="unitG" type="button" class="seg-btn is-selected" aria-pressed="true" data-text="unitG">g</button>
+              <button id="unitKg" type="button" class="seg-btn" aria-pressed="false" data-text="unitKg">kg</button>
+            </div>
+          </div>
+
+          <div class="gauge-wrap">
+            <div class="gauge-head">
+              <span class="sec-label" data-text="gaugeTitle">Thickness Slot Gauge (cm)</span>
+              <span id="gaugeReadout" class="tabular gauge-readout" dir="ltr">0.4 cm</span>
+            </div>
+            <svg id="slotGauge" class="slot-gauge" viewBox="0 0 340 52" role="img" aria-label="Posten thickness slots">
+              <rect class="sg-track" x="2" y="10" width="336" height="14" rx="7"/>
+              <rect id="sgFill" class="sg-fill" x="2" y="10" width="40" height="14" rx="7"/>
+              <line x1="68" y1="6" x2="68" y2="28" class="sg-tick"/>
+              <line x1="136" y1="6" x2="136" y2="28" class="sg-tick"/>
+              <line x1="204" y1="6" x2="204" y2="28" class="sg-tick"/>
+              <line x1="272" y1="6" x2="272" y2="28" class="sg-tick"/>
+              <text x="35" y="43" text-anchor="middle" class="sg-lbl" id="sgLbl05">0.5</text>
+              <text x="102" y="43" text-anchor="middle" class="sg-lbl" id="sgLbl2">2</text>
+              <text x="170" y="43" text-anchor="middle" class="sg-lbl" id="sgLbl7">7</text>
+              <text x="238" y="43" text-anchor="middle" class="sg-lbl" id="sgLbl12">12</text>
+              <text x="305" y="43" text-anchor="middle" class="sg-lbl" id="sgLbl60">60</text>
+            </svg>
+          </div>
+        </div>
+
+        <details id="optionsDetails" class="card options-card">
+          <summary data-text="optionsSummary">Channel, add-ons &amp; tariff period (2026 / 2025)</summary>
+          <div class="options-body">
+            <div class="opt-block">
+              <span class="sec-label" data-text="channelLabel">Purchase channel</span>
+              <div class="seg-group" role="group">
+                <button id="chanOnline" type="button" class="seg-btn is-selected" aria-pressed="true" data-text="channelOnline">posten.no / App</button>
+                <button id="chanCounter" type="button" class="seg-btn" aria-pressed="false" data-text="channelCounter">Posten counter</button>
+              </div>
+            </div>
+
+            <div class="opt-block">
+              <span class="sec-label" data-text="tariffLabel">Tariff schedule</span>
+              <div class="seg-group" role="group">
+                <button id="tariff2026" type="button" class="seg-btn is-selected" aria-pressed="true" data-text="tariff2026">2026– (Format, from 1 Feb)</button>
+                <button id="tariff2025" type="button" class="seg-btn" aria-pressed="false" data-text="tariff2025">2025 (Legacy weight + cm)</button>
+              </div>
+            </div>
+
+            <div class="check-list">
+              <label class="check-row">
+                <input id="optMailbox" type="checkbox">
+                <span data-text="optMailbox">Pickup from own mailbox (+9 kr for Liten)</span>
+              </label>
+              <label class="check-row">
+                <input id="optRoll" type="checkbox">
+                <span data-text="optRoll">Tube / roll or unpackaged (+205 kr for Stor)</span>
+              </label>
+              <label class="check-row">
+                <input id="optCod" type="checkbox">
+                <span data-text="optCod">Cash on Delivery / Postoppkrav (+111 kr for Stor)</span>
+              </label>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section id="panelRates" class="panel-col is-tab-hidden" aria-labelledby="tabRates">
+        <div class="card rates-card">
+          <p class="print-doc-title" data-text="printDocTitle" hidden>Posten Bring Norway — Size &amp; Rate Summary</p>
+          <div class="rates-head">
+            <h2 class="sec-title" data-text="ratesTitle">All Domestic Tiers Comparison</h2>
+            <span class="region-tag" data-text="regionTag">Norway domestic mail &amp; parcels (Posten Bring)</span>
+          </div>
+          <p id="printMetaLine" class="print-meta" hidden></p>
+          <div class="table-scroll">
+            <table class="rates-table">
+              <thead>
+                <tr>
+                  <th scope="col" data-text="thService">Service</th>
+                  <th scope="col" data-text="thLimits">Max size / weight</th>
+                  <th scope="col" data-text="thStatus">Fit</th>
+                  <th scope="col" class="num-col" data-text="thPrice">Rate</th>
+                </tr>
+              </thead>
+              <tbody id="ratesBody"></tbody>
+            </table>
+          </div>
+          <div class="action-bar">
+            <button id="printBtn" type="button" class="btn-secondary" data-text="printBtn">Print / A4</button>
+            <button id="copyBtn" type="button" class="btn-secondary" data-text="copyBtn">Copy summary</button>
+            <button id="resetBtn" type="button" class="btn-ghost" data-text="resetBtn">Reset</button>
+          </div>
+        </div>
+      </section>
+
+      <p id="disclaimerMain" class="disclaimer" data-text="disclaimer"></p>
+    </div>
   </main>
+
   <dialog aria-labelledby="guide">
     <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
+      <h2 id="guide" data-text="help">Help &amp; Settings</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
     <div class="lang-row">
       <label for="language" data-text="language">Language</label>
       <select id="language" aria-label="Language"></select>
     </div>
-    <button id="share" type="button" data-text="share">Share</button>
+    <button id="share" type="button" data-text="share">Share tool</button>
+    <p class="dialog-disclaimer" data-text="disclaimer"></p>
     <!-- web:install -->
     <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
     <p data-text="browserUpdates"></p>

@@ -9,6 +9,11 @@ import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
 const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const {
+  LAW_META,
+  isReviewOverdue,
+  evaluateShipment
+} = createRequire(import.meta.url)('../calc.js');
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -19,17 +24,95 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
+test('(A) NO region-locked UI supports nb and en with safe fallback', () => {
+  assert.deepEqual(Object.keys(messages).sort(), ['en', 'nb']);
   for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
+    assert.equal(detectLanguage([lang]), lang);
+    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
+    for (const [, field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) {
+      assert.ok(t[field], lang + ' missing ' + field);
+    }
   }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+  assert.equal(detectLanguage(['nb-NO']), 'nb');
+  assert.equal(detectLanguage(['no']), 'nb');
+  assert.equal(detectLanguage(['nn-NO']), 'nb');
+  assert.equal(detectLanguage(['pl-PL', 'nb-NO']), 'en');
+  assert.equal(detectLanguage(['zh-TW']), 'en');
+  assert.equal(detectLanguage([], 'nb-NO'), 'nb');
+});
+
+test('LAW_META, cross-year reviewDue check, and disclaimer three elements', () => {
+  assert.equal(LAW_META.region, 'NO');
+  assert.equal(LAW_META.taxYear, '2025-2026');
+  assert.equal(LAW_META.effectiveFrom, '2026-02-01');
+  assert.equal(LAW_META.reviewDue, '2027-01-01');
+  assert.ok(LAW_META.authority.includes('Posten'));
+  assert.match(LAW_META.officialUrl, /^https:\/\/www\.posten\.no\//);
+  assert.equal(isReviewOverdue(LAW_META, new Date('2026-12-27T12:00:00Z')), false);
+  assert.equal(isReviewOverdue(LAW_META, new Date('2027-01-01T00:00:00Z')), true);
+  assert.match(read('index.html'), /data-region="NO"/);
+  for (const lang of ['en', 'nb']) {
+    assert.ok(messages[lang].disclaimer.includes('Posten Bring Norge'));
+    assert.ok(messages[lang].disclaimer.includes('2025–2026'));
+  }
+});
+
+test('Posten NO Brev & Norgespakke boundaries and integer øre precision', () => {
+  // B5 exact max -> Lite brev 28 kr
+  let r = evaluateShipment({ lengthCm: 25, widthCm: 17.6, heightCm: 0.5, weightG: 2000 });
+  assert.equal(r.recommended.id, 'brev-lite');
+  assert.equal(r.recommended.totalOre, 2800);
+
+  // Rotation invariance: A4 (0.4 x 23 x 32) -> Stort brev 46 kr
+  r = evaluateShipment({ lengthCm: 0.4, widthCm: 23, heightCm: 32, weightG: 80 });
+  assert.equal(r.recommended.id, 'brev-stort');
+  assert.equal(r.recommended.totalOre, 4600);
+
+  // 2.0 cm vs 2.1 cm boundary
+  r = evaluateShipment({ lengthCm: 35.3, widthCm: 25, heightCm: 2.1, weightG: 500 });
+  assert.equal(r.recommended.id, 'brev-ekstra');
+  assert.equal(r.recommended.totalOre, 6900);
+
+  // 10 cm thick Finn-pakke (1.8 kg): Norgespakke liten (76 kr) beats Ekstra stort pluss (99 kr)
+  r = evaluateShipment({ lengthCm: 30, widthCm: 22, heightCm: 10, weightG: 1800 });
+  assert.equal(r.recommended.id, 'pakke-liten');
+  assert.equal(r.recommended.totalOre, 7600);
+  assert.equal(r.tipType, 'litenBeatsBrevPluss');
+
+  // Norgespakke liten with own mailbox pickup (+9 kr = 85 kr)
+  r = evaluateShipment({ lengthCm: 35, widthCm: 25, heightCm: 12, weightG: 5000, mailboxPickup: true });
+  assert.equal(r.recommended.id, 'pakke-liten');
+  assert.equal(r.recommended.totalOre, 8500);
+
+  // Over 5 kg -> Norgespakke stor 0-10 kg (140 kr online / 182 kr counter)
+  r = evaluateShipment({ lengthCm: 35, widthCm: 25, heightCm: 12, weightG: 5001, channel: 'online' });
+  assert.equal(r.recommended.id, 'pakke-stor');
+  assert.equal(r.recommended.totalOre, 14000);
+
+  r = evaluateShipment({ lengthCm: 60, widthCm: 40, heightCm: 40, weightG: 20000, channel: 'counter' });
+  assert.equal(r.recommended.totalOre, 29300);
+
+  r = evaluateShipment({ lengthCm: 120, widthCm: 60, heightCm: 60, weightG: 35000, channel: 'online', cod: true });
+  assert.equal(r.recommended.totalOre, 33500 + 11100);
+
+  // Oversize Norgespakke stor (150x40x40 -> girth+L = 310 <= 360) -> +205 kr handling
+  r = evaluateShipment({ lengthCm: 150, widthCm: 40, heightCm: 40, weightG: 8000 });
+  assert.equal(r.recommended.id, 'pakke-stor');
+  assert.equal(r.recommended.totalOre, 14000 + 20500);
+
+  // Over 35 kg -> null
+  r = evaluateShipment({ lengthCm: 60, widthCm: 40, heightCm: 40, weightG: 35001 });
+  assert.equal(r.recommended, null);
+
+  // Legacy 2025 weight tiers
+  r = evaluateShipment({ lengthCm: 22, widthCm: 15, heightCm: 1.5, weightG: 100, tariff: '2025' });
+  assert.equal(r.recommended.id, 'brev-stort');
+  assert.equal(r.recommended.totalOre, 5500);
+
+  r = evaluateShipment({ lengthCm: 22, widthCm: 15, heightCm: 4, weightG: 350, tariff: '2025' });
+  assert.equal(r.options.find(o => o.id === 'brev-ekstra').totalOre, 9500);
+  assert.equal(r.recommended.id, 'pakke-liten');
+  assert.equal(r.recommended.totalOre, 7600);
 });
 
 test('one portable file with same version and full license', () => {
@@ -107,9 +190,9 @@ test('Help distinguishes browser and installed updates from fixed offline files'
     assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
     assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
   }
-  assert.equal(messages['zh-TW'].checkUpdate,'檢查更新並安裝');
+  assert.equal(messages.nb.checkUpdate,'Se etter oppdateringer og installer');
   assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages['zh-TW'].fixedVersion, /即使連網也不會自動更新/);
+  assert.match(messages.nb.fixedVersion, /oppdaterer seg aldri automatisk/);
 });
 
 test('a download keeps the blank HTML for the displayed release', async () => {
@@ -202,11 +285,12 @@ test('reserve extra space below the top inset', () => {
 
 test('localized public directory names', t => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
+  const expectedCodes = ['ar', 'bn', 'de', 'en', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'ko', 'pt', 'ru', 'th', 'tr', 'vi', 'zh-CN', 'zh-TW'];
+  assert.deepEqual(Object.keys(names).sort(), expectedCodes);
   if (Object.values(names).every(name => name === '')) {
     return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
   }
-  validateDirectoryNames(names);
+  validateDirectoryNames(names, 'no-posten-size');
 });
 
 test('browser launches advance independently from installed windows, including offline retries',async()=>{

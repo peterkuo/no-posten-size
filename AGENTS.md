@@ -22,4 +22,7 @@
 
 ## 本專案特有需求
 
-由接手 AI 依需求填入。
+- 地區分類：**`(A)` 類硬法規／硬格式地區限定 App**，ISO 3166-1 alpha-2 `data-region="NO"`（Norway）。
+- 適用制度：Posten Bring Norge 國內信件（Brev：2026 年 2 月起改制之實體規格／厚度分級，含 2025 年舊制重量＋厚度對照）與 Norgespakke™ liten（≤ 5 kg、35×25×12 cm）／Norgespakke™ stor（0–10 / 10–25 / 25–35 kg、120×60×60 cm 及超尺碼處理費／貨到付款）。
+- 法規常數與跨年度提醒（`R130`）：`calc.js` 導出 `LAW_META = { region: 'NO', taxYear: '2025-2026', effectiveFrom: '2026-02-01', reviewDue: '2027-01-01', authority: 'Posten Bring Norge', officialUrl: 'https://www.posten.no/priser' }`；系統日超過 `reviewDue` 時顯示低調黃條提醒但維持開放試算。
+- 語系政策（`R127`）：Beta 期採雙語 `[nb, en]`，不支援之首選語系自動回退 `en`；`#language` 收進「？」頂端不進 `<header>`；摘除 Beta 轉正式版時須補齊全 18 語系 UI。

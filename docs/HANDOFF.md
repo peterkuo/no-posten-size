@@ -48,3 +48,11 @@
 - `id`: Hitung ukuran, ketebalan surat Brev, dan tarif domestik Norgespakke Posten Norwegia 2025–2026 secara luring.
 - `vi`: Tính ngoại tuyến kích thước, độ dày thư Brev và cước nội địa Norgespakke của Posten Na Uy giai đoạn 2025–2026.
 - `th`: คำนวณขนาด ความหนา และค่าส่งจดหมาย Brev กับพัสดุ Norgespakke ภายในประเทศนอร์เวย์ของ Posten ปี 2025–2026 แบบออฟไลน์
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T16:14:34.329Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/no-posten-size（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/no-posten-size/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs no-posten-size --sync --queue` 投遞至 `webApps` 待合批收錄。
